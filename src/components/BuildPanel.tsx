@@ -1,0 +1,282 @@
+import { useState, useEffect, useRef } from "react";
+import { useBuild } from "../hooks/useBuild";
+import { useToast } from "../hooks/useToast";
+import { useActivity } from "../hooks/useActivity";
+
+interface BuildPanelProps {
+  defaultTag?: string;
+  defaultContextPath?: string;
+  defaultDockerfile?: string;
+}
+
+export function BuildPanel({
+  defaultTag = "deployoflow:latest",
+  defaultContextPath = ".",
+  defaultDockerfile,
+}: BuildPanelProps) {
+  const [tag, setTag] = useState(defaultTag);
+  const [contextPath, setContextPath] = useState(defaultContextPath);
+  const [dockerfile, setDockerfile] = useState(defaultDockerfile || "");
+  const { loading, error, logs, logTypes, buildImage, clearLogs } = useBuild();
+  const { success, error: showError } = useToast();
+  const { addEvent } = useActivity();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [autoScroll, setAutoScroll] = useState(true);
+
+  // Auto-scroll to bottom when new logs arrive
+  useEffect(() => {
+    if (autoScroll && containerRef.current) {
+      containerRef.current.scrollTop = containerRef.current.scrollHeight;
+    }
+  }, [logs, autoScroll]);
+
+  const handleScroll = () => {
+    if (containerRef.current) {
+      const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
+      const isAtBottom = scrollHeight - scrollTop - clientHeight < 50;
+      setAutoScroll(isAtBottom);
+    }
+  };
+
+  const handleBuild = async () => {
+    if (!tag || !contextPath) {
+      showError("Please provide image tag and context path");
+      return;
+    }
+
+    addEvent("build", "in_progress", "Building Docker Image", `Building ${tag}...`, { tag, contextPath });
+    const result = await buildImage(contextPath, tag, dockerfile || undefined);
+    if (result.success) {
+      success(`Successfully built image ${tag}`);
+      addEvent("build", "success", "Build Complete", `Successfully built ${tag}`, { tag });
+    } else if (result.error) {
+      showError(result.error);
+      addEvent("build", "error", "Build Failed", result.error, { tag, error: result.error });
+    }
+  };
+
+  const getLineColor = (type: "stdout" | "stderr" | "error" | "info") => {
+    switch (type) {
+      case "error":
+        return "#ff6b6b";
+      case "stderr":
+        return "#ffba3a";
+      case "info":
+        return "#6BEAFF";
+      default:
+        return "#e3ecff";
+    }
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+      <div>
+        <label
+          style={{
+            display: "block",
+            marginBottom: "0.5rem",
+            color: "rgba(255, 255, 255, 0.8)",
+            fontSize: "0.9rem",
+          }}
+        >
+          Image Tag
+        </label>
+        <input
+          type="text"
+          value={tag}
+          onChange={(e) => setTag(e.target.value)}
+          placeholder="myapp:latest"
+          disabled={loading}
+          style={{
+            width: "100%",
+            padding: "0.6rem",
+            backgroundColor: "rgba(255, 255, 255, 0.05)",
+            border: "1px solid rgba(255, 255, 255, 0.1)",
+            borderRadius: "6px",
+            color: "#e3ecff",
+            fontSize: "0.9rem",
+          }}
+        />
+      </div>
+
+      <div>
+        <label
+          style={{
+            display: "block",
+            marginBottom: "0.5rem",
+            color: "rgba(255, 255, 255, 0.8)",
+            fontSize: "0.9rem",
+          }}
+        >
+          Context Path
+        </label>
+        <input
+          type="text"
+          value={contextPath}
+          onChange={(e) => setContextPath(e.target.value)}
+          placeholder="."
+          disabled={loading}
+          style={{
+            width: "100%",
+            padding: "0.6rem",
+            backgroundColor: "rgba(255, 255, 255, 0.05)",
+            border: "1px solid rgba(255, 255, 255, 0.1)",
+            borderRadius: "6px",
+            color: "#e3ecff",
+            fontSize: "0.9rem",
+          }}
+        />
+      </div>
+
+      <div>
+        <label
+          style={{
+            display: "block",
+            marginBottom: "0.5rem",
+            color: "rgba(255, 255, 255, 0.8)",
+            fontSize: "0.9rem",
+          }}
+        >
+          Dockerfile (optional)
+        </label>
+        <input
+          type="text"
+          value={dockerfile}
+          onChange={(e) => setDockerfile(e.target.value)}
+          placeholder="Dockerfile"
+          disabled={loading}
+          style={{
+            width: "100%",
+            padding: "0.6rem",
+            backgroundColor: "rgba(255, 255, 255, 0.05)",
+            border: "1px solid rgba(255, 255, 255, 0.1)",
+            borderRadius: "6px",
+            color: "#e3ecff",
+            fontSize: "0.9rem",
+          }}
+        />
+      </div>
+
+      <div style={{ display: "flex", gap: "0.5rem" }}>
+        <button
+          onClick={handleBuild}
+          disabled={loading || !tag || !contextPath}
+          className="primary"
+          style={{
+            flex: 1,
+            opacity: loading || !tag || !contextPath ? 0.5 : 1,
+            cursor: loading || !tag || !contextPath ? "not-allowed" : "pointer",
+          }}
+        >
+          {loading ? "Building..." : "Build Image"}
+        </button>
+        {logs.length > 0 && (
+          <button
+            onClick={clearLogs}
+            disabled={loading}
+            style={{
+              padding: "0.6rem 1rem",
+              backgroundColor: "rgba(255, 255, 255, 0.1)",
+              color: "#e3ecff",
+              border: "1px solid rgba(255, 255, 255, 0.2)",
+              borderRadius: "6px",
+              cursor: loading ? "not-allowed" : "pointer",
+              fontSize: "0.9rem",
+            }}
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
+      {error && (
+        <div
+          style={{
+            padding: "0.75rem",
+            backgroundColor: "rgba(255, 107, 107, 0.1)",
+            border: "1px solid rgba(255, 107, 107, 0.3)",
+            borderRadius: "6px",
+            color: "#ff6b6b",
+            fontSize: "0.85rem",
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {logs.length > 0 && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginBottom: "0.5rem",
+          }}
+        >
+          <span style={{ fontSize: "0.85rem", color: "rgba(255, 255, 255, 0.6)" }}>
+            Build Output ({logs.length} lines)
+          </span>
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              fontSize: "0.85rem",
+              color: "rgba(255, 255, 255, 0.6)",
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={autoScroll}
+              onChange={(e) => setAutoScroll(e.target.checked)}
+            />
+            Auto-scroll
+          </label>
+        </div>
+      )}
+
+      <div
+        ref={containerRef}
+        onScroll={handleScroll}
+        style={{
+          fontFamily: "'JetBrains Mono', monospace",
+          fontSize: "13px",
+          lineHeight: "1.6",
+          backgroundColor: "#0b111f",
+          color: "#e3ecff",
+          padding: "1rem",
+          borderRadius: "8px",
+          overflowY: "auto",
+          maxHeight: "400px",
+          minHeight: "200px",
+          whiteSpace: "pre-wrap",
+          wordBreak: "break-word",
+        }}
+      >
+        {logs.length === 0 ? (
+          <div style={{ color: "rgba(255, 255, 255, 0.5)", fontStyle: "italic" }}>
+            {loading ? "Starting build..." : "No build output. Click 'Build Image' to start."}
+          </div>
+        ) : (
+          logs.map((line, index) => {
+            const type = logTypes[index] || "stdout";
+            const color = getLineColor(type);
+            return (
+              <div
+                key={index}
+                style={{
+                  color,
+                  marginBottom: "2px",
+                }}
+              >
+                {line}
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+

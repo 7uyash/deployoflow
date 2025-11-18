@@ -1,0 +1,1 @@
+{"rustc":2490638836439573635,"features":"","declared_features":"","target":0,"profile":0,"path":0,"deps":[[10875483016227744348,"build_script_build",false,1601629525300225085]],"local":[{"RerunIfChanged":{"output":"debug\\build\\camino-8442718ae7a46e64\\output","paths":["build.rs"]}}],"rustflags":[],"config":0,"compile_kind":0}
