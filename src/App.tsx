@@ -1,15 +1,18 @@
 import { useDockerStatus } from "./hooks/useDockerStatus";
 import { useContainers } from "./hooks/useContainers";
 import { ContainerList } from "./components/ContainerList";
-import { useProjects } from "./hooks/useProjects";
+import { useProjects, useProjectOperations } from "./hooks/useProjects";
 import { ProjectSelector } from "./components/ProjectSelector";
+import { EditProjectModal } from "./components/EditProjectModal";
 import { CredentialsModal } from "./components/CredentialsModal";
 import { RegistryPanel } from "./components/RegistryPanel";
 import { BuildPanel } from "./components/BuildPanel";
 import { DeploymentWizard } from "./components/DeploymentWizard";
 import { ToastContainer } from "./components/ToastContainer";
-import { ToastProvider } from "./hooks/useToast";
+import { ToastProvider, useToast } from "./hooks/useToast";
 import { ActivityDrawer } from "./components/ActivityDrawer";
+import { useActivity } from "./hooks/useActivity";
+import { Project } from "./hooks/useProjects";
 import { useState } from "react";
 
 const palette = {
@@ -29,15 +32,38 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-export default function App() {
+function AppContent() {
   const { status: dockerStatus, loading: dockerLoading } = useDockerStatus();
   const { containers, loading: containersLoading, refresh: refreshContainers } = useContainers(true);
   const { projects, loading: projectsLoading, refresh: refreshProjects } = useProjects();
+  const { deleteProject } = useProjectOperations();
+  const { success, error: showError } = useToast();
+  const { addEvent } = useActivity();
   const [credentialsModalOpen, setCredentialsModalOpen] = useState(false);
   const [selectedService, setSelectedService] = useState<"dockerhub" | "render" | "railway" | "flyio" | undefined>();
   const [deploymentWizardOpen, setDeploymentWizardOpen] = useState(false);
   const [selectedPlatform, setSelectedPlatform] = useState<"render" | "railway" | "flyio">("render");
   const [activityDrawerOpen, setActivityDrawerOpen] = useState(false);
+  const [editProjectModalOpen, setEditProjectModalOpen] = useState(false);
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+
+  const handleDeleteProject = async (projectId: string, projectName: string) => {
+    if (!confirm(`Are you sure you want to delete project "${projectName}"? This action cannot be undone.`)) {
+      return;
+    }
+
+    addEvent("system", "in_progress", "Deleting Project", `Deleting ${projectName}...`, { projectId, projectName });
+    const result = await deleteProject(projectId);
+    
+    if (result) {
+      success(`Project "${projectName}" deleted successfully`);
+      addEvent("system", "success", "Project Deleted", `Deleted ${projectName}`, { projectId, projectName });
+      refreshProjects();
+    } else {
+      showError("Failed to delete project");
+      addEvent("system", "error", "Delete Failed", "Failed to delete project", { projectId, projectName });
+    }
+  };
 
   return (
     <ToastProvider>
@@ -77,9 +103,44 @@ export default function App() {
                   <p className="name">{project.name}</p>
                   <p className="meta">{project.path}</p>
                 </div>
-                <span className="status">
-                  {project.dockerfile_path ? "Ready" : "No Dockerfile"}
-                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                  <span className="status">
+                    {project.dockerfile_path ? "Ready" : "No Dockerfile"}
+                  </span>
+                  <button
+                    onClick={() => {
+                      setSelectedProject(project);
+                      setEditProjectModalOpen(true);
+                    }}
+                    title="Edit project"
+                    style={{
+                      padding: "0.25rem 0.5rem",
+                      backgroundColor: "rgba(58, 123, 255, 0.2)",
+                      color: "var(--primary)",
+                      border: "1px solid rgba(58, 123, 255, 0.3)",
+                      borderRadius: "4px",
+                      cursor: "pointer",
+                      fontSize: "0.75rem",
+                    }}
+                  >
+                    ✎
+                  </button>
+                  <button
+                    onClick={() => handleDeleteProject(project.id, project.name)}
+                    title="Delete project"
+                    style={{
+                      padding: "0.25rem 0.5rem",
+                      backgroundColor: "rgba(255, 107, 107, 0.2)",
+                      color: "#ff6b6b",
+                      border: "1px solid rgba(255, 107, 107, 0.3)",
+                      borderRadius: "4px",
+                      cursor: "pointer",
+                      fontSize: "0.75rem",
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
               </li>
             ))
           )}
@@ -199,9 +260,26 @@ export default function App() {
         }}
         serviceType={selectedService}
       />
+      <EditProjectModal
+        isOpen={editProjectModalOpen}
+        onClose={() => {
+          setEditProjectModalOpen(false);
+          setSelectedProject(null);
+        }}
+        project={selectedProject}
+        onProjectUpdated={refreshProjects}
+      />
       <ToastContainer />
       <ActivityDrawer isOpen={activityDrawerOpen} onClose={() => setActivityDrawerOpen(false)} />
       </div>
+    </ToastProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <AppContent />
     </ToastProvider>
   );
 }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Container } from "../hooks/useContainers";
 import { useContainerOperations } from "../hooks/useContainers";
 import { StreamLogViewer } from "./StreamLogViewer";
+import { RunContainerModal } from "./RunContainerModal";
 import { useToast } from "../hooks/useToast";
 import { useActivity } from "../hooks/useActivity";
 
@@ -13,6 +14,7 @@ interface ContainerListProps {
 export function ContainerList({ containers, onRefresh }: ContainerListProps) {
   const { stopContainer, removeContainer } = useContainerOperations();
   const [selectedContainer, setSelectedContainer] = useState<Container | null>(null);
+  const [runModalOpen, setRunModalOpen] = useState(false);
   const { success, error: showError } = useToast();
   const { addEvent } = useActivity();
 
@@ -72,8 +74,26 @@ export function ContainerList({ containers, onRefresh }: ContainerListProps) {
   }
 
   return (
-    <div className="container-list" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-      {containers.map((container) => {
+    <>
+      <div style={{ marginBottom: "1rem", display: "flex", justifyContent: "flex-end" }}>
+        <button
+          onClick={() => setRunModalOpen(true)}
+          style={{
+            padding: "0.6rem 1.2rem",
+            backgroundColor: "var(--primary)",
+            color: "#ffffff",
+            border: "none",
+            borderRadius: "8px",
+            cursor: "pointer",
+            fontWeight: 600,
+            fontSize: "0.9rem",
+          }}
+        >
+          + Run Container
+        </button>
+      </div>
+      <div className="container-list" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+        {containers.map((container) => {
         const isRunning = container.status.toLowerCase().includes("up");
         return (
           <div
@@ -163,7 +183,15 @@ export function ContainerList({ containers, onRefresh }: ContainerListProps) {
           onClose={() => setSelectedContainer(null)}
         />
       )}
-    </div>
+      </div>
+      <RunContainerModal
+        isOpen={runModalOpen}
+        onClose={() => setRunModalOpen(false)}
+        onContainerCreated={() => {
+          onRefresh();
+        }}
+      />
+    </>
   );
 }
 
