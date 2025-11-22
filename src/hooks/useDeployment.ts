@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
 export type DeploymentPlatform = "render" | "railway" | "flyio";
@@ -27,6 +27,8 @@ export function useDeployment() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deployment, setDeployment] = useState<DeploymentService | null>(null);
+  const [polling, setPolling] = useState(false);
+  const pollingIntervalRef = useRef<number | null>(null);
 
   const deploy = async (config: DeploymentConfig): Promise<{ success: boolean; deployment?: DeploymentService; error?: string }> => {
     setLoading(true);
@@ -65,12 +67,61 @@ export function useDeployment() {
     }
   };
 
+  const startPolling = (platform: DeploymentPlatform, serviceId: string) => {
+    if (pollingIntervalRef.current) {
+      clearInterval(pollingIntervalRef.current);
+    }
+
+    setPolling(true);
+    
+    // Poll immediately
+    const poll = async () => {
+      try {
+        const status = await getStatus(platform, serviceId);
+        setDeployment((prev) => {
+          if (!prev) return prev;
+          return { ...prev, status };
+        });
+
+        // Stop polling if deployment is complete (Live or Failed)
+        if (status === "Live" || status === "Failed" || status === "Stopped") {
+          stopPolling();
+        }
+      } catch (err) {
+        console.error("Polling error:", err);
+      }
+    };
+
+    poll(); // Poll immediately
+    pollingIntervalRef.current = window.setInterval(poll, 5000); // Then every 5 seconds
+  };
+
+  const stopPolling = () => {
+    if (pollingIntervalRef.current) {
+      clearInterval(pollingIntervalRef.current);
+      pollingIntervalRef.current = null;
+    }
+    setPolling(false);
+  };
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+      }
+    };
+  }, []);
+
   return {
     loading,
     error,
     deployment,
+    polling,
     deploy,
     getStatus,
+    startPolling,
+    stopPolling,
   };
 }
 

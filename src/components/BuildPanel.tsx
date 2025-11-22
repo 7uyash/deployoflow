@@ -17,6 +17,7 @@ export function BuildPanel({
   const [tag, setTag] = useState(defaultTag);
   const [contextPath, setContextPath] = useState(defaultContextPath);
   const [dockerfile, setDockerfile] = useState(defaultDockerfile || "");
+  const [buildArgs, setBuildArgs] = useState<Array<[string, string]>>([["", ""]]);
   const { loading, error, logs, logTypes, buildImage, clearLogs } = useBuild();
   const { success, error: showError } = useToast();
   const { addEvent } = useActivity();
@@ -44,8 +45,14 @@ export function BuildPanel({
       return;
     }
 
+    const validBuildArgs = buildArgs.filter(([key, value]) => key.trim() && value.trim());
     addEvent("build", "in_progress", "Building Docker Image", `Building ${tag}...`, { tag, contextPath });
-    const result = await buildImage(contextPath, tag, dockerfile || undefined);
+    const result = await buildImage(
+      contextPath,
+      tag,
+      dockerfile || undefined,
+      validBuildArgs.length > 0 ? validBuildArgs : undefined
+    );
     if (result.success) {
       success(`Successfully built image ${tag}`);
       addEvent("build", "success", "Build Complete", `Successfully built ${tag}`, { tag });
@@ -155,6 +162,100 @@ export function BuildPanel({
             fontSize: "0.9rem",
           }}
         />
+      </div>
+
+      <div>
+        <label
+          style={{
+            display: "block",
+            marginBottom: "0.5rem",
+            color: "rgba(255, 255, 255, 0.8)",
+            fontSize: "0.9rem",
+          }}
+        >
+          Build Arguments (optional)
+        </label>
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+          {buildArgs.map((arg, index) => (
+            <div key={index} style={{ display: "flex", gap: "0.5rem" }}>
+              <input
+                type="text"
+                value={arg[0]}
+                onChange={(e) => {
+                  const newArgs = [...buildArgs];
+                  newArgs[index] = [e.target.value, arg[1]];
+                  setBuildArgs(newArgs);
+                }}
+                placeholder="KEY"
+                disabled={loading}
+                style={{
+                  flex: 1,
+                  padding: "0.6rem",
+                  backgroundColor: "rgba(255, 255, 255, 0.05)",
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  borderRadius: "6px",
+                  color: "#e3ecff",
+                  fontSize: "0.9rem",
+                }}
+              />
+              <input
+                type="text"
+                value={arg[1]}
+                onChange={(e) => {
+                  const newArgs = [...buildArgs];
+                  newArgs[index] = [arg[0], e.target.value];
+                  setBuildArgs(newArgs);
+                }}
+                placeholder="value"
+                disabled={loading}
+                style={{
+                  flex: 1,
+                  padding: "0.6rem",
+                  backgroundColor: "rgba(255, 255, 255, 0.05)",
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  borderRadius: "6px",
+                  color: "#e3ecff",
+                  fontSize: "0.9rem",
+                }}
+              />
+              {buildArgs.length > 1 && (
+                <button
+                  onClick={() => setBuildArgs(buildArgs.filter((_, i) => i !== index))}
+                  disabled={loading}
+                  style={{
+                    padding: "0.6rem",
+                    backgroundColor: "rgba(255, 107, 107, 0.2)",
+                    color: "#ff6b6b",
+                    border: "1px solid rgba(255, 107, 107, 0.3)",
+                    borderRadius: "6px",
+                    cursor: loading ? "not-allowed" : "pointer",
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          ))}
+          <button
+            onClick={() => setBuildArgs([...buildArgs, ["", ""]])}
+            disabled={loading}
+            style={{
+              padding: "0.4rem 0.8rem",
+              backgroundColor: "rgba(58, 123, 255, 0.2)",
+              color: "var(--primary)",
+              border: "1px solid rgba(58, 123, 255, 0.3)",
+              borderRadius: "6px",
+              cursor: loading ? "not-allowed" : "pointer",
+              fontSize: "0.85rem",
+              alignSelf: "flex-start",
+            }}
+          >
+            + Add Build Arg
+          </button>
+        </div>
+        <div style={{ fontSize: "0.75rem", color: "rgba(255, 255, 255, 0.5)", marginTop: "0.25rem" }}>
+          Format: KEY=value (passed as --build-arg KEY=value)
+        </div>
       </div>
 
       <div style={{ display: "flex", gap: "0.5rem" }}>

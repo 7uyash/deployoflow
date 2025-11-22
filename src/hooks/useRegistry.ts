@@ -44,7 +44,9 @@ export function useRegistryPush() {
   const pushImage = async (
     registryType: RegistryType,
     image: string,
-    tag: string
+    tag: string,
+    registryUrl?: string,
+    region?: string
   ): Promise<{ success: boolean; imageUrl?: string; error?: string }> => {
     setLoading(true);
     setError(null);
@@ -70,6 +72,8 @@ export function useRegistryPush() {
         registryType,
         image,
         tag,
+        registryUrl: registryType === "awsecr" || registryType === "custom" ? registryUrl : undefined,
+        region: registryType === "awsecr" ? region : undefined,
       });
 
       // Progress will be updated via events

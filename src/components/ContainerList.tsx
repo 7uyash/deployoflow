@@ -92,8 +92,8 @@ export function ContainerList({ containers, onRefresh }: ContainerListProps) {
           + Run Container
         </button>
       </div>
-      <div className="container-list" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-        {containers.map((container) => {
+    <div className="container-list" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+      {containers.map((container) => {
         const isRunning = container.status.toLowerCase().includes("up");
         return (
           <div
@@ -183,7 +183,7 @@ export function ContainerList({ containers, onRefresh }: ContainerListProps) {
           onClose={() => setSelectedContainer(null)}
         />
       )}
-      </div>
+    </div>
       <RunContainerModal
         isOpen={runModalOpen}
         onClose={() => setRunModalOpen(false)}

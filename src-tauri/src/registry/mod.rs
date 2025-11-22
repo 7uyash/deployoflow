@@ -96,6 +96,44 @@ pub async fn login_ghcr(username: &str, token: &str) -> Result<(), String> {
     }
 }
 
+/// Authenticate with a custom registry
+pub async fn login_custom_registry(registry_url: &str, username: &str, password: &str) -> Result<(), String> {
+    let mut output = AsyncCommand::new("docker")
+        .arg("login")
+        .arg("--username")
+        .arg(username)
+        .arg("--password-stdin")
+        .arg(registry_url)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Failed to start docker login: {}", e))?;
+
+    // Write password to stdin
+    use tokio::io::AsyncWriteExt;
+    if let Some(mut stdin) = output.stdin.take() {
+        stdin
+            .write_all(password.as_bytes())
+            .await
+            .map_err(|e| format!("Failed to write password: {}", e))?;
+        stdin.flush().await.map_err(|e| format!("Failed to flush: {}", e))?;
+        drop(stdin);
+    }
+
+    let output_result = output
+        .wait_with_output()
+        .await
+        .map_err(|e| format!("Failed to complete docker login: {}", e))?;
+
+    if output_result.status.success() {
+        Ok(())
+    } else {
+        let error_msg = String::from_utf8_lossy(&output_result.stderr);
+        Err(format!("Custom registry login failed: {}", error_msg))
+    }
+}
+
 /// Authenticate with AWS ECR (requires AWS CLI and configured credentials)
 /// For MVP, we'll use AWS CLI to get the login token
 #[allow(dead_code)] // Will be used when AWS ECR is fully implemented
@@ -182,13 +220,19 @@ pub async fn push_image(
     image: &str,
     tag: &str,
     app_handle: Option<&AppHandle>,
+    registry_url: Option<&str>,
+    region: Option<&str>,
 ) -> Result<String, String> {
     // Get credentials from keychain
-    let credential = match registry_type {
+    let credential = match &registry_type {
         RegistryType::DockerHub => get_credential("dockerhub")?,
         RegistryType::GHCR => get_credential("ghcr")?,
         RegistryType::AwsEcr => get_credential("awsecr")?,
-        RegistryType::Custom(_) => return Err("Custom registry not yet implemented".to_string()),
+        RegistryType::Custom(registry_url) => {
+            // For custom registries, use the registry URL as the service name
+            // Users should configure credentials with the registry URL as the service name
+            get_credential(registry_url)?
+        },
     };
 
     let credential = credential.ok_or_else(|| {
@@ -237,12 +281,40 @@ pub async fn push_image(
         RegistryType::AwsEcr => {
             // For AWS ECR, we need registry URL and region
             // Format: {account_id}.dkr.ecr.{region}.amazonaws.com/{image}:{tag}
-            // For MVP, we'll require AWS CLI and configured credentials
-            // The registry URL should be provided separately or configured in credentials
-            return Err("AWS ECR push requires registry URL and region. This will be implemented in the next phase.".to_string());
+            let registry_url = registry_url.ok_or("AWS ECR requires registry URL (e.g., 123456789012.dkr.ecr.us-east-1.amazonaws.com)")?;
+            let region = region.ok_or("AWS ECR requires region (e.g., us-east-1)")?;
+            
+            // Login to ECR using AWS CLI
+            login_awsecr(region, registry_url).await?;
+            
+            // Tag image for ECR
+            let registry_image = format!("{}/{}", registry_url, image);
+            let registry_tag = format!("{}:{}", registry_image, tag);
+            let source_tag = format!("{}:{}", image, tag);
+            
+            tag_image(&source_tag, &registry_tag).await?;
+            
+            // Push to ECR with streaming
+            push_image_with_progress(&registry_tag, app_handle).await
         }
-        RegistryType::Custom(_) => {
-            return Err("Custom registry not yet implemented".to_string());
+        RegistryType::Custom(registry_url) => {
+            // For custom registries, we need username and password
+            let username = credential.username.ok_or("Custom registry requires username")?;
+            let password = credential.password.ok_or("Custom registry requires password")?;
+            
+            // Login to custom registry
+            login_custom_registry(&registry_url, &username, &password).await?;
+            
+            // Tag image for custom registry
+            // Format: registry_url/image:tag
+            let registry_image = format!("{}/{}", registry_url, image);
+            let registry_tag = format!("{}:{}", registry_image, tag);
+            let source_tag = format!("{}:{}", image, tag);
+            
+            tag_image(&source_tag, &registry_tag).await?;
+            
+            // Push to custom registry with streaming
+            push_image_with_progress(&registry_tag, app_handle).await
         }
     }
 }

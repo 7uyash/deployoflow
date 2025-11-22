@@ -67,7 +67,7 @@ function AppContent() {
 
   return (
     <ToastProvider>
-      <div className="app-shell">
+    <div className="app-shell">
       <nav className="side-rail">
         <div className="logo">DF</div>
         <button title="Dashboard">🏠</button>
@@ -104,9 +104,9 @@ function AppContent() {
                   <p className="meta">{project.path}</p>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                  <span className="status">
-                    {project.dockerfile_path ? "Ready" : "No Dockerfile"}
-                  </span>
+                <span className="status">
+                  {project.dockerfile_path ? "Ready" : "No Dockerfile"}
+                </span>
                   <button
                     onClick={() => {
                       setSelectedProject(project);
@@ -271,7 +271,7 @@ function AppContent() {
       />
       <ToastContainer />
       <ActivityDrawer isOpen={activityDrawerOpen} onClose={() => setActivityDrawerOpen(false)} />
-      </div>
+    </div>
     </ToastProvider>
   );
 }

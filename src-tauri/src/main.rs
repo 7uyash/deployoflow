@@ -46,12 +46,14 @@ async fn build_docker_image(
     context_path: String,
     tag: String,
     dockerfile: Option<String>,
+    build_args: Option<Vec<(String, String)>>,
 ) -> Result<String, String> {
     docker::build_image(
         &context_path,
         &tag,
         dockerfile.as_deref(),
         Some(&app_handle),
+        build_args.as_deref(),
     )
     .await
 }
@@ -192,15 +194,35 @@ async fn push_to_registry(
     registry_type: String,
     image: String,
     tag: String,
+    registry_url: Option<String>,
+    region: Option<String>,
 ) -> Result<String, String> {
     let registry = match registry_type.as_str() {
         "dockerhub" => RegistryType::DockerHub,
         "ghcr" => RegistryType::GHCR,
         "awsecr" => RegistryType::AwsEcr,
-        custom => RegistryType::Custom(custom.to_string()),
+        custom => {
+            // If it's a custom registry, we need the registry URL
+            // For now, we'll use the registry_type as the URL if it's not a known type
+            // The frontend should pass the actual registry URL
+            RegistryType::Custom(
+                registry_url
+                    .as_ref()
+                    .map(|s| s.clone())              // clone the String, not the Option
+                    .unwrap_or_else(|| custom.to_string())
+            )
+            },
     };
 
-    push_image(registry, &image, &tag, Some(&app_handle)).await
+    push_image(
+        registry,
+        &image,
+        &tag,
+        Some(&app_handle),
+        registry_url.as_deref(),
+        region.as_deref(),
+    )
+    .await
 }
 
 #[tauri::command]

@@ -55,7 +55,8 @@ export function useBuild() {
   const buildImage = async (
     contextPath: string,
     tag: string,
-    dockerfile?: string
+    dockerfile?: string,
+    buildArgs?: Array<[string, string]>
   ): Promise<{ success: boolean; error?: string }> => {
     setLoading(true);
     setError(null);
@@ -69,6 +70,7 @@ export function useBuild() {
         contextPath,
         tag,
         dockerfile: dockerfile || null,
+        buildArgs: buildArgs && buildArgs.length > 0 ? buildArgs : null,
       });
 
       return { success: true };

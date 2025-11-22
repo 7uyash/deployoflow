@@ -15,6 +15,8 @@ export function RegistryPanel({ image = "myapp", tag = "latest" }: RegistryPanel
   const [hasCreds, setHasCreds] = useState(false);
   const [imageInput, setImageInput] = useState(image);
   const [tagInput, setTagInput] = useState(tag);
+  const [registryUrl, setRegistryUrl] = useState("");
+  const [region, setRegion] = useState("");
 
   const { pushImage, loading, error, progress, progressPercent, hasCredentials } = useRegistryPush();
   const { success, error: showError } = useToast();
@@ -22,12 +24,40 @@ export function RegistryPanel({ image = "myapp", tag = "latest" }: RegistryPanel
 
   useEffect(() => {
     // Check credentials for selected registry
-    hasCredentials(selectedRegistry).then(setHasCreds);
-  }, [selectedRegistry]);
+    if (selectedRegistry === "custom") {
+      // For custom registries, check credentials using the registry URL
+      if (registryUrl.trim()) {
+        hasCredentials(registryUrl.trim()).then(setHasCreds);
+      } else {
+        setHasCreds(false);
+      }
+    } else {
+      hasCredentials(selectedRegistry).then(setHasCreds);
+    }
+    // Clear AWS ECR fields when switching away
+    if (selectedRegistry !== "awsecr" && selectedRegistry !== "custom") {
+      setRegistryUrl("");
+      setRegion("");
+    }
+    // Clear region when switching to custom (custom doesn't need region)
+    if (selectedRegistry === "custom") {
+      setRegion("");
+    }
+  }, [selectedRegistry, registryUrl]);
 
   const handlePush = async () => {
     if (!hasCreds) {
       setCredentialsModalOpen(true);
+      return;
+    }
+
+    if (selectedRegistry === "awsecr" && (!registryUrl.trim() || !region.trim())) {
+      showError("Registry URL and region are required for AWS ECR");
+      return;
+    }
+
+    if (selectedRegistry === "custom" && !registryUrl.trim()) {
+      showError("Registry URL is required for custom registry");
       return;
     }
 
@@ -36,7 +66,13 @@ export function RegistryPanel({ image = "myapp", tag = "latest" }: RegistryPanel
       registry: selectedRegistry,
       image: imageTag,
     });
-    const result = await pushImage(selectedRegistry, imageInput, tagInput);
+    const result = await pushImage(
+      selectedRegistry,
+      imageInput,
+      tagInput,
+      selectedRegistry === "awsecr" || selectedRegistry === "custom" ? registryUrl.trim() : undefined,
+      selectedRegistry === "awsecr" ? region.trim() : undefined
+    );
     
     if (result.success) {
       success(`Successfully pushed ${result.imageUrl}!`);
@@ -94,6 +130,107 @@ export function RegistryPanel({ image = "myapp", tag = "latest" }: RegistryPanel
             ))}
           </select>
         </div>
+
+        {selectedRegistry === "awsecr" && (
+          <>
+            <div>
+              <label
+                style={{
+                  display: "block",
+                  marginBottom: "0.5rem",
+                  color: "rgba(255, 255, 255, 0.8)",
+                  fontSize: "0.9rem",
+                }}
+              >
+                Registry URL <span style={{ color: "#ff6b6b" }}>*</span>
+              </label>
+              <input
+                type="text"
+                value={registryUrl}
+                onChange={(e) => setRegistryUrl(e.target.value)}
+                placeholder="123456789012.dkr.ecr.us-east-1.amazonaws.com"
+                style={{
+                  width: "100%",
+                  padding: "0.6rem",
+                  backgroundColor: "rgba(255, 255, 255, 0.05)",
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  borderRadius: "6px",
+                  color: "#e3ecff",
+                  fontSize: "0.9rem",
+                }}
+              />
+              <div style={{ fontSize: "0.75rem", color: "rgba(255, 255, 255, 0.5)", marginTop: "0.25rem" }}>
+                Format: account_id.dkr.ecr.region.amazonaws.com
+              </div>
+            </div>
+            <div>
+              <label
+                style={{
+                  display: "block",
+                  marginBottom: "0.5rem",
+                  color: "rgba(255, 255, 255, 0.8)",
+                  fontSize: "0.9rem",
+                }}
+              >
+                Region <span style={{ color: "#ff6b6b" }}>*</span>
+              </label>
+              <input
+                type="text"
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
+                placeholder="us-east-1"
+                style={{
+                  width: "100%",
+                  padding: "0.6rem",
+                  backgroundColor: "rgba(255, 255, 255, 0.05)",
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  borderRadius: "6px",
+                  color: "#e3ecff",
+                  fontSize: "0.9rem",
+                }}
+              />
+              <div style={{ fontSize: "0.75rem", color: "rgba(255, 255, 255, 0.5)", marginTop: "0.25rem" }}>
+                AWS region (e.g., us-east-1, eu-west-1)
+              </div>
+            </div>
+          </>
+        )}
+
+        {selectedRegistry === "custom" && (
+          <div>
+            <label
+              style={{
+                display: "block",
+                marginBottom: "0.5rem",
+                color: "rgba(255, 255, 255, 0.8)",
+                fontSize: "0.9rem",
+              }}
+            >
+              Registry URL <span style={{ color: "#ff6b6b" }}>*</span>
+            </label>
+            <input
+              type="text"
+              value={registryUrl}
+              onChange={(e) => setRegistryUrl(e.target.value)}
+              placeholder="registry.example.com"
+              style={{
+                width: "100%",
+                padding: "0.6rem",
+                backgroundColor: "rgba(255, 255, 255, 0.05)",
+                border: "1px solid rgba(255, 255, 255, 0.1)",
+                borderRadius: "6px",
+                color: "#e3ecff",
+                fontSize: "0.9rem",
+              }}
+            />
+            <div style={{ fontSize: "0.75rem", color: "rgba(255, 255, 255, 0.5)", marginTop: "0.25rem" }}>
+              Enter your custom registry URL (e.g., registry.example.com, localhost:5000)
+            </div>
+            <div style={{ fontSize: "0.75rem", color: "rgba(255, 255, 255, 0.5)", marginTop: "0.5rem", padding: "0.5rem", backgroundColor: "rgba(58, 123, 255, 0.1)", borderRadius: "4px" }}>
+              <strong>Note:</strong> Configure credentials using the registry URL as the service name in the credentials modal.
+            </div>
+          </div>
+        )}
 
         <div style={{ display: "flex", gap: "0.5rem", alignItems: "flex-end" }}>
           <div style={{ flex: 2 }}>
@@ -248,12 +385,32 @@ export function RegistryPanel({ image = "myapp", tag = "latest" }: RegistryPanel
 
         <button
           onClick={handlePush}
-          disabled={loading || !imageInput || !tagInput}
+          disabled={
+            loading ||
+            !imageInput ||
+            !tagInput ||
+            (selectedRegistry === "awsecr" && (!registryUrl.trim() || !region.trim())) ||
+            (selectedRegistry === "custom" && !registryUrl.trim())
+          }
           className="secondary"
           style={{
             width: "100%",
-            opacity: loading || !imageInput || !tagInput ? 0.5 : 1,
-            cursor: loading || !imageInput || !tagInput ? "not-allowed" : "pointer",
+            opacity:
+              loading ||
+              !imageInput ||
+              !tagInput ||
+              (selectedRegistry === "awsecr" && (!registryUrl.trim() || !region.trim())) ||
+              (selectedRegistry === "custom" && !registryUrl.trim())
+                ? 0.5
+                : 1,
+            cursor:
+              loading ||
+              !imageInput ||
+              !tagInput ||
+              (selectedRegistry === "awsecr" && (!registryUrl.trim() || !region.trim())) ||
+              (selectedRegistry === "custom" && !registryUrl.trim())
+                ? "not-allowed"
+                : "pointer",
           }}
         >
           {loading ? "Pushing..." : hasCreds ? "Push Image" : "Configure & Push"}

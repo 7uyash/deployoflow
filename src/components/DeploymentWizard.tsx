@@ -17,7 +17,7 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
   const [image, setImage] = useState(defaultImage);
   const [region, setRegion] = useState("");
   const [envVars, setEnvVars] = useState<Array<[string, string]>>([["", ""]]);
-  const { loading, error, deployment, deploy } = useDeployment();
+  const { loading, error, deployment, polling, deploy, startPolling, stopPolling } = useDeployment();
   const { success, error: showError } = useToast();
   const { addEvent } = useActivity();
 
@@ -102,6 +102,8 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
         serviceName: result.deployment.name,
         url: result.deployment.url,
       });
+      // Start polling for status updates
+      startPolling(platform, result.deployment.id);
       // Stay on review step to show success
     } else if (result.error) {
       showError(result.error);
@@ -114,6 +116,7 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
   };
 
   const handleClose = () => {
+    stopPolling(); // Stop polling when closing
     setStep(1);
     setServiceName("");
     setImage(defaultImage);
@@ -121,6 +124,13 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
     setEnvVars([["", ""]]);
     onClose();
   };
+
+  // Cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      stopPolling();
+    };
+  }, [stopPolling]);
 
   const canProceed = () => {
     if (step === 1) {
@@ -398,6 +408,61 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
           <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
             <h3 style={{ margin: 0, color: "#e3ecff", fontSize: "1rem" }}>Review Configuration</h3>
 
+            {deployment && (
+              <div
+                style={{
+                  padding: "1rem",
+                  backgroundColor:
+                    deployment.status === "Live"
+                      ? "rgba(86, 245, 154, 0.1)"
+                      : deployment.status === "Failed"
+                      ? "rgba(255, 107, 107, 0.1)"
+                      : "rgba(58, 123, 255, 0.1)",
+                  border:
+                    deployment.status === "Live"
+                      ? "1px solid rgba(86, 245, 154, 0.3)"
+                      : deployment.status === "Failed"
+                      ? "1px solid rgba(255, 107, 107, 0.3)"
+                      : "1px solid rgba(58, 123, 255, 0.3)",
+                  borderRadius: "6px",
+                  color:
+                    deployment.status === "Live"
+                      ? "var(--accent)"
+                      : deployment.status === "Failed"
+                      ? "#ff6b6b"
+                      : "var(--secondary)",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.5rem" }}>
+                  <span style={{ fontWeight: "bold" }}>
+                    {deployment.status === "Live" && "✓"}
+                    {deployment.status === "Failed" && "✗"}
+                    {deployment.status !== "Live" && deployment.status !== "Failed" && polling && "⟳"}
+                    {deployment.status !== "Live" && deployment.status !== "Failed" && !polling && "○"}
+                  </span>
+                  <span>Status: {deployment.status}</span>
+                  {polling && deployment.status !== "Live" && deployment.status !== "Failed" && (
+                    <span style={{ fontSize: "0.85rem", opacity: 0.7 }}>(Polling...)</span>
+                  )}
+                </div>
+                {deployment.url && (
+                  <div style={{ marginTop: "0.5rem" }}>
+                    <a
+                      href={deployment.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        color: deployment.status === "Live" ? "var(--accent)" : "var(--secondary)",
+                        textDecoration: "underline",
+                      }}
+                    >
+                      {deployment.url}
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
+
             {deployment && deployment.status === "Live" ? (
               <div
                 style={{
@@ -417,7 +482,7 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
                   </p>
                 )}
               </div>
-            ) : (
+            ) : !deployment ? (
               <>
                 <div
                   style={{
@@ -474,7 +539,7 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
                   </div>
                 )}
               </>
-            )}
+            ) : null}
           </div>
         )}
 

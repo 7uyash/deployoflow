@@ -86,6 +86,7 @@ pub async fn build_image(
     tag: &str,
     dockerfile: Option<&str>,
     app_handle: Option<&AppHandle>,
+    build_args: Option<&[(String, String)]>,
 ) -> Result<String, String> {
     // Emit initial build event
     if let Some(handle) = app_handle {
@@ -100,6 +101,13 @@ pub async fn build_image(
     
     if let Some(df) = dockerfile {
         cmd.arg("-f").arg(df);
+    }
+    
+    // Add build arguments
+    if let Some(args) = build_args {
+        for (key, value) in args {
+            cmd.arg("--build-arg").arg(format!("{}={}", key, value));
+        }
     }
     
     cmd.arg("-t").arg(tag);
