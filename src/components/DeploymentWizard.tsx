@@ -147,11 +147,13 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: "rgba(0, 0, 0, 0.7)",
+        backgroundColor: "rgba(0, 0, 0, 0.6)",
+        backdropFilter: "blur(4px)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         zIndex: 1000,
+        animation: "fadeIn 0.2s ease",
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -161,28 +163,71 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
     >
       <div
         style={{
-          backgroundColor: "#131a2c",
-          borderRadius: "12px",
+          backgroundColor: "var(--surface)",
+          borderRadius: "20px",
           padding: "2rem",
           width: "90%",
-          maxWidth: "600px",
+          maxWidth: "700px",
           maxHeight: "90vh",
           overflowY: "auto",
-          border: "1px solid rgba(255, 255, 255, 0.1)",
+          border: "1px solid var(--border)",
+          boxShadow: "var(--shadow-lg)",
+          position: "relative",
+          animation: "slideUp 0.3s ease",
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "2rem" }}>
-          <h2 style={{ margin: 0, color: "#e3ecff" }}>Deploy to Cloud</h2>
+        <div style={{ 
+          display: "flex", 
+          justifyContent: "space-between", 
+          alignItems: "center", 
+          marginBottom: "2rem",
+          paddingBottom: "1.5rem",
+          borderBottom: "1px solid var(--border)",
+        }}>
+          <div>
+            <h2 style={{ 
+              margin: 0, 
+              color: "var(--text-primary)",
+              fontSize: "1.5rem",
+              fontWeight: 700,
+              background: "linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%)",
+              WebkitBackgroundClip: "text",
+              WebkitTextFillColor: "transparent",
+              backgroundClip: "text",
+            }}>
+              Deploy to Cloud
+            </h2>
+            <p style={{ 
+              margin: "0.5rem 0 0 0", 
+              color: "var(--text-secondary)",
+              fontSize: "0.9rem",
+            }}>
+              Configure and deploy your Docker image to {selectedPlatform?.label || "cloud platform"}
+            </p>
+          </div>
           <button
             onClick={handleClose}
             style={{
-              background: "none",
-              border: "none",
-              color: "#e3ecff",
+              background: "var(--surface-alt)",
+              border: "1px solid var(--border)",
+              borderRadius: "8px",
+              color: "var(--text-primary)",
               fontSize: "1.5rem",
               cursor: "pointer",
-              padding: "0.25rem 0.5rem",
+              padding: "0.25rem 0.75rem",
+              transition: "all 0.2s ease",
+              lineHeight: 1,
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = "var(--danger)";
+              e.currentTarget.style.color = "#ffffff";
+              e.currentTarget.style.borderColor = "var(--danger)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = "var(--surface-alt)";
+              e.currentTarget.style.color = "var(--text-primary)";
+              e.currentTarget.style.borderColor = "var(--border)";
             }}
           >
             ×
@@ -190,17 +235,58 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
         </div>
 
         {/* Step Indicator */}
-        <div style={{ display: "flex", gap: "0.5rem", marginBottom: "2rem" }}>
-          {[1, 2, 3].map((s) => (
-            <div
-              key={s}
-              style={{
-                flex: 1,
-                height: "4px",
-                backgroundColor: s <= step ? "var(--accent)" : "rgba(255, 255, 255, 0.1)",
-                borderRadius: "2px",
-              }}
-            />
+        <div style={{ 
+          display: "flex", 
+          gap: "0.75rem", 
+          marginBottom: "2.5rem",
+          alignItems: "center",
+        }}>
+          {[
+            { num: 1, label: "Configuration" },
+            { num: 2, label: "Environment" },
+            { num: 3, label: "Review" }
+          ].map((s) => (
+            <div key={s.num} style={{ flex: 1, display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                <div
+                  style={{
+                    width: "32px",
+                    height: "32px",
+                    borderRadius: "50%",
+                    backgroundColor: s.num <= step ? "var(--primary)" : "var(--surface-alt)",
+                    color: s.num <= step ? "#ffffff" : "var(--text-muted)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontWeight: 600,
+                    fontSize: "0.9rem",
+                    border: s.num === step ? "2px solid var(--primary)" : "2px solid var(--border)",
+                    boxShadow: s.num <= step ? "0 0 0 4px var(--primary-glow)" : "none",
+                    transition: "all 0.3s ease",
+                  }}
+                >
+                  {s.num < step ? "✓" : s.num}
+                </div>
+                <div
+                  style={{
+                    flex: 1,
+                    height: "3px",
+                    backgroundColor: s.num < step ? "var(--primary)" : "var(--border)",
+                    borderRadius: "2px",
+                    transition: "all 0.3s ease",
+                  }}
+                />
+              </div>
+              <span style={{
+                fontSize: "0.75rem",
+                color: s.num <= step ? "var(--text-primary)" : "var(--text-muted)",
+                fontWeight: s.num === step ? 600 : 400,
+                textTransform: "uppercase",
+                letterSpacing: "0.5px",
+              }}>
+                {s.label}
+              </span>
+            </div>
           ))}
         </div>
 
@@ -212,23 +298,26 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
                 style={{
                   display: "block",
                   marginBottom: "0.5rem",
-                  color: "rgba(255, 255, 255, 0.8)",
+                  color: "var(--text-primary)",
                   fontSize: "0.9rem",
+                  fontWeight: 500,
                 }}
               >
-                Platform
+                Platform <span style={{ color: "var(--danger)" }}>*</span>
               </label>
               <select
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value as DeploymentPlatform)}
                 style={{
                   width: "100%",
-                  padding: "0.6rem",
-                  backgroundColor: "rgba(255, 255, 255, 0.05)",
-                  border: "1px solid rgba(255, 255, 255, 0.1)",
-                  borderRadius: "6px",
-                  color: "#e3ecff",
+                  padding: "0.75rem 1rem",
+                  backgroundColor: "var(--surface-alt)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "10px",
+                  color: "var(--text-primary)",
                   fontSize: "0.9rem",
+                  cursor: "pointer",
+                  transition: "all 0.3s ease",
                 }}
               >
                 {platformOptions.map((opt) => (
@@ -244,11 +333,12 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
                 style={{
                   display: "block",
                   marginBottom: "0.5rem",
-                  color: "rgba(255, 255, 255, 0.8)",
+                  color: "var(--text-primary)",
                   fontSize: "0.9rem",
+                  fontWeight: 500,
                 }}
               >
-                Service Name
+                Service Name <span style={{ color: "var(--danger)" }}>*</span>
               </label>
               <input
                 type="text"
@@ -257,14 +347,17 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
                 placeholder="my-service"
                 style={{
                   width: "100%",
-                  padding: "0.6rem",
-                  backgroundColor: "rgba(255, 255, 255, 0.05)",
-                  border: "1px solid rgba(255, 255, 255, 0.1)",
-                  borderRadius: "6px",
-                  color: "#e3ecff",
+                  padding: "0.75rem 1rem",
+                  backgroundColor: "var(--surface-alt)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "10px",
+                  color: "var(--text-primary)",
                   fontSize: "0.9rem",
                 }}
               />
+              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "0.25rem" }}>
+                Unique name for your service (lowercase, hyphens allowed)
+              </div>
             </div>
 
             <div>
@@ -272,11 +365,12 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
                 style={{
                   display: "block",
                   marginBottom: "0.5rem",
-                  color: "rgba(255, 255, 255, 0.8)",
+                  color: "var(--text-primary)",
                   fontSize: "0.9rem",
+                  fontWeight: 500,
                 }}
               >
-                Docker Image
+                Docker Image <span style={{ color: "var(--danger)" }}>*</span>
               </label>
               <input
                 type="text"
@@ -285,14 +379,17 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
                 placeholder="myapp:latest or registry.io/myapp:tag"
                 style={{
                   width: "100%",
-                  padding: "0.6rem",
-                  backgroundColor: "rgba(255, 255, 255, 0.05)",
-                  border: "1px solid rgba(255, 255, 255, 0.1)",
-                  borderRadius: "6px",
-                  color: "#e3ecff",
+                  padding: "0.75rem 1rem",
+                  backgroundColor: "var(--surface-alt)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "10px",
+                  color: "var(--text-primary)",
                   fontSize: "0.9rem",
                 }}
               />
+              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "0.25rem" }}>
+                Full image path (e.g., username/myapp:latest, ghcr.io/user/repo:tag)
+              </div>
             </div>
 
             <div>
@@ -300,23 +397,25 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
                 style={{
                   display: "block",
                   marginBottom: "0.5rem",
-                  color: "rgba(255, 255, 255, 0.8)",
+                  color: "var(--text-primary)",
                   fontSize: "0.9rem",
+                  fontWeight: 500,
                 }}
               >
-                Region (optional)
+                Region <span style={{ color: "var(--text-muted)", fontSize: "0.8rem", fontWeight: 400 }}>(optional)</span>
               </label>
               <select
                 value={region}
                 onChange={(e) => setRegion(e.target.value)}
                 style={{
                   width: "100%",
-                  padding: "0.6rem",
-                  backgroundColor: "rgba(255, 255, 255, 0.05)",
-                  border: "1px solid rgba(255, 255, 255, 0.1)",
-                  borderRadius: "6px",
-                  color: "#e3ecff",
+                  padding: "0.75rem 1rem",
+                  backgroundColor: "var(--surface-alt)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "10px",
+                  color: "var(--text-primary)",
                   fontSize: "0.9rem",
+                  cursor: "pointer",
                 }}
               >
                 <option value="">Default</option>
@@ -333,23 +432,25 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
         {/* Step 2: Environment Variables */}
         {step === 2 && (
           <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h3 style={{ margin: 0, color: "#e3ecff", fontSize: "1rem" }}>Environment Variables</h3>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+              <h3 style={{ margin: 0, color: "var(--text-primary)", fontSize: "1.1rem", fontWeight: 600 }}>
+                Environment Variables
+              </h3>
               <button
                 onClick={handleAddEnvVar}
+                className="primary"
                 style={{
-                  padding: "0.4rem 0.8rem",
-                  backgroundColor: "rgba(58, 123, 255, 0.2)",
-                  color: "var(--primary)",
-                  border: "1px solid rgba(58, 123, 255, 0.3)",
-                  borderRadius: "6px",
-                  cursor: "pointer",
+                  padding: "0.5rem 1rem",
                   fontSize: "0.85rem",
+                  fontWeight: 600,
                 }}
               >
-                + Add
+                + Add Variable
               </button>
             </div>
+            <p style={{ margin: "0 0 1rem 0", color: "var(--text-secondary)", fontSize: "0.85rem" }}>
+              Configure environment variables for your deployment (optional)
+            </p>
 
             {envVars.map(([key, value], index) => (
               <div key={index} style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
@@ -360,11 +461,11 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
                   placeholder="KEY"
                   style={{
                     flex: 1,
-                    padding: "0.6rem",
-                    backgroundColor: "rgba(255, 255, 255, 0.05)",
-                    border: "1px solid rgba(255, 255, 255, 0.1)",
-                    borderRadius: "6px",
-                    color: "#e3ecff",
+                    padding: "0.75rem 1rem",
+                    backgroundColor: "var(--surface-alt)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "10px",
+                    color: "var(--text-primary)",
                     fontSize: "0.9rem",
                   }}
                 />
@@ -375,11 +476,11 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
                   placeholder="value"
                   style={{
                     flex: 1,
-                    padding: "0.6rem",
-                    backgroundColor: "rgba(255, 255, 255, 0.05)",
-                    border: "1px solid rgba(255, 255, 255, 0.1)",
-                    borderRadius: "6px",
-                    color: "#e3ecff",
+                    padding: "0.75rem 1rem",
+                    backgroundColor: "var(--surface-alt)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "10px",
+                    color: "var(--text-primary)",
                     fontSize: "0.9rem",
                   }}
                 />
@@ -406,7 +507,12 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
         {/* Step 3: Review & Deploy */}
         {step === 3 && (
           <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            <h3 style={{ margin: 0, color: "#e3ecff", fontSize: "1rem" }}>Review Configuration</h3>
+            <h3 style={{ margin: "0 0 1rem 0", color: "var(--text-primary)", fontSize: "1.1rem", fontWeight: 600 }}>
+              Review Configuration
+            </h3>
+            <p style={{ margin: "0 0 1.5rem 0", color: "var(--text-secondary)", fontSize: "0.85rem" }}>
+              Review your deployment settings before deploying to {selectedPlatform?.label}
+            </p>
 
             {deployment && (
               <div
@@ -486,12 +592,14 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
               <>
                 <div
                   style={{
-                    padding: "1rem",
-                    backgroundColor: "rgba(255, 255, 255, 0.05)",
-                    borderRadius: "6px",
+                    padding: "1.5rem",
+                    backgroundColor: "var(--surface-alt)",
+                    borderRadius: "12px",
+                    border: "1px solid var(--border)",
                     fontFamily: "'JetBrains Mono', monospace",
                     fontSize: "0.85rem",
-                    color: "#e3ecff",
+                    color: "var(--text-primary)",
+                    boxShadow: "var(--shadow-sm)",
                   }}
                 >
                   <div style={{ marginBottom: "0.5rem" }}>
@@ -527,15 +635,16 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
                 {error && (
                   <div
                     style={{
-                      padding: "0.75rem",
-                      backgroundColor: "rgba(255, 107, 107, 0.1)",
-                      border: "1px solid rgba(255, 107, 107, 0.3)",
-                      borderRadius: "6px",
-                      color: "#ff6b6b",
+                      padding: "1rem",
+                      backgroundColor: "rgba(239, 68, 68, 0.1)",
+                      border: "1px solid rgba(239, 68, 68, 0.3)",
+                      borderRadius: "10px",
+                      color: "var(--danger)",
                       fontSize: "0.85rem",
+                      marginTop: "1rem",
                     }}
                   >
-                    {error}
+                    <strong>Error:</strong> {error}
                   </div>
                 )}
               </>
@@ -551,14 +660,28 @@ export function DeploymentWizard({ isOpen, onClose, defaultImage = "", defaultPl
               disabled={loading}
               style={{
                 padding: "0.6rem 1.5rem",
-                backgroundColor: "rgba(255, 255, 255, 0.1)",
-                color: "#e3ecff",
-                border: "1px solid rgba(255, 255, 255, 0.2)",
-                borderRadius: "6px",
+                backgroundColor: "var(--surface-alt)",
+                color: "var(--text-primary)",
+                border: "1px solid var(--border)",
+                borderRadius: "10px",
                 cursor: loading ? "not-allowed" : "pointer",
+                fontWeight: 500,
+                transition: "all 0.2s ease",
+              }}
+              onMouseEnter={(e) => {
+                if (!loading) {
+                  e.currentTarget.style.backgroundColor = "var(--surface-elevated)";
+                  e.currentTarget.style.borderColor = "var(--primary)";
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!loading) {
+                  e.currentTarget.style.backgroundColor = "var(--surface-alt)";
+                  e.currentTarget.style.borderColor = "var(--border)";
+                }
               }}
             >
-              Back
+              ← Back
             </button>
           )}
           {step < 3 ? (

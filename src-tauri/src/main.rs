@@ -207,8 +207,7 @@ async fn push_to_registry(
             // The frontend should pass the actual registry URL
             RegistryType::Custom(
                 registry_url
-                    .as_ref()
-                    .map(|s| s.clone())              // clone the String, not the Option
+                    .clone()
                     .unwrap_or_else(|| custom.to_string())
             )
             },

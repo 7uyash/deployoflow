@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::process::Command;
 use tokio::process::Command as AsyncCommand;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tauri::{AppHandle, Emitter};
@@ -32,13 +31,48 @@ pub struct RunContainerConfig {
     pub detach: bool, // Run in detached mode
 }
 
+/// Helper to create a command with Windows console window suppression
+#[cfg(windows)]
+fn create_hidden_command(program: &str) -> AsyncCommand {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command as StdCommand;
+    
+    let mut std_cmd = StdCommand::new(program);
+    // CREATE_NO_WINDOW = 0x08000000 - prevents console window from appearing
+    std_cmd.creation_flags(0x08000000);
+    
+    // Convert std::process::Command to tokio::process::Command
+    AsyncCommand::from(std_cmd)
+}
+
+#[cfg(not(windows))]
+fn create_hidden_command(program: &str) -> AsyncCommand {
+    AsyncCommand::new(program)
+}
+
 /// Detect if Docker is installed and accessible
 pub async fn detect_docker() -> DockerStatus {
-    // First check if docker command exists
-    let installed = Command::new("docker")
-        .arg("--version")
-        .output()
-        .is_ok();
+    // Safely check if docker command exists and can be executed
+    // Use a timeout to prevent hanging on corrupted docker.exe
+    let installed = tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        async {
+            // Try to execute docker --version with better error handling
+            // Suppress console window on Windows
+            match create_hidden_command("docker")
+                .arg("--version")
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .output()
+                .await
+            {
+                Ok(output) => output.status.success(),
+                Err(_) => false, // Command failed to execute (not found, corrupted, etc.)
+            }
+        }
+    )
+    .await
+    .unwrap_or(false); // Timeout or error = not installed
 
     if !installed {
         return DockerStatus {
@@ -49,21 +83,45 @@ pub async fn detect_docker() -> DockerStatus {
         };
     }
 
-    // Get Docker version
-    let version_output = Command::new("docker")
-        .arg("--version")
-        .output()
-        .ok()
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .map(|v| v.trim().to_string());
+    // Get Docker version with timeout and error handling
+    let version_output = tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        async {
+            create_hidden_command("docker")
+                .arg("--version")
+                .output()
+                .await
+                .ok()
+                .and_then(|o| {
+                    if o.status.success() {
+                        String::from_utf8(o.stdout).ok()
+                    } else {
+                        None
+                    }
+                })
+                .map(|v| v.trim().to_string())
+        }
+    )
+    .await
+    .ok()
+    .flatten();
 
-    // Check if Docker daemon is running
-    let running = AsyncCommand::new("docker")
-        .arg("info")
-        .output()
-        .await
-        .map(|o| o.status.success())
-        .unwrap_or(false);
+    // Check if Docker daemon is running with timeout
+    let running = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        async {
+            create_hidden_command("docker")
+                .arg("info")
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .output()
+                .await
+                .map(|o| o.status.success())
+                .unwrap_or(false)
+        }
+    )
+    .await
+    .unwrap_or(false);
 
     let message = if running {
         "Docker is running and ready".to_string()
@@ -96,7 +154,7 @@ pub async fn build_image(
         }));
     }
 
-    let mut cmd = AsyncCommand::new("docker");
+    let mut cmd = create_hidden_command("docker");
     cmd.arg("build");
     
     if let Some(df) = dockerfile {
@@ -226,7 +284,7 @@ pub async fn build_image(
 
 /// List all containers (running and stopped)
 pub async fn list_containers(all: bool) -> Result<Vec<Container>, String> {
-    let mut cmd = AsyncCommand::new("docker");
+    let mut cmd = create_hidden_command("docker");
     cmd.arg("ps");
     cmd.arg("--format");
     cmd.arg("{{.ID}}|{{.Names}}|{{.Image}}|{{.Status}}|{{.CreatedAt}}");
@@ -265,7 +323,7 @@ pub async fn list_containers(all: bool) -> Result<Vec<Container>, String> {
 
 /// Run a Docker container
 pub async fn run_container(config: RunContainerConfig) -> Result<String, String> {
-    let mut cmd = AsyncCommand::new("docker");
+    let mut cmd = create_hidden_command("docker");
     cmd.arg("run");
     
     if config.detach {
@@ -308,7 +366,7 @@ pub async fn run_container(config: RunContainerConfig) -> Result<String, String>
 
 /// Stop a running container
 pub async fn stop_container(container_id: &str, force: bool) -> Result<(), String> {
-    let mut cmd = AsyncCommand::new("docker");
+    let mut cmd = create_hidden_command("docker");
     cmd.arg("stop");
     
     if force {
@@ -328,7 +386,7 @@ pub async fn stop_container(container_id: &str, force: bool) -> Result<(), Strin
 
 /// Remove a container
 pub async fn remove_container(container_id: &str, force: bool) -> Result<(), String> {
-    let mut cmd = AsyncCommand::new("docker");
+    let mut cmd = create_hidden_command("docker");
     cmd.arg("rm");
     
     if force {
@@ -352,7 +410,7 @@ pub async fn get_container_logs(
     container_id: &str,
     tail: Option<usize>,
 ) -> Result<String, String> {
-    let mut cmd = AsyncCommand::new("docker");
+    let mut cmd = create_hidden_command("docker");
     cmd.arg("logs");
     
     if let Some(n) = tail {
@@ -376,7 +434,7 @@ pub async fn stream_container_logs(
     tail: Option<usize>,
     app_handle: &AppHandle,
 ) -> Result<(), String> {
-    let mut cmd = AsyncCommand::new("docker");
+    let mut cmd = create_hidden_command("docker");
     cmd.arg("logs");
     cmd.arg("-f"); // Follow mode
     

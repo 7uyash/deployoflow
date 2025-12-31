@@ -3,6 +3,7 @@ import { useRegistryPush, RegistryType } from "../hooks/useRegistry";
 import { CredentialsModal } from "./CredentialsModal";
 import { useToast } from "../hooks/useToast";
 import { useActivity } from "../hooks/useActivity";
+import { parsePushError } from "../utils/errorParser";
 
 interface RegistryPanelProps {
   image?: string;
@@ -81,11 +82,14 @@ export function RegistryPanel({ image = "myapp", tag = "latest" }: RegistryPanel
         imageUrl: result.imageUrl,
       });
     } else {
-      showError(result.error || "Failed to push image");
-      addEvent("push", "error", "Push Failed", result.error || "Failed to push image", {
+      const errorMsg = result.error || "Failed to push image";
+      const parsedError = parsePushError(errorMsg);
+      const errorMessage = `${parsedError.title}: ${parsedError.message}\n\nSuggestions:\n${parsedError.suggestions.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
+      showError(errorMessage);
+      addEvent("push", "error", "Push Failed", parsedError.message, {
         registry: selectedRegistry,
         image: imageTag,
-        error: result.error,
+        error: errorMsg,
       });
     }
   };
@@ -94,11 +98,12 @@ export function RegistryPanel({ image = "myapp", tag = "latest" }: RegistryPanel
     { value: "dockerhub", label: "Docker Hub" },
     { value: "ghcr", label: "GitHub Container Registry" },
     { value: "awsecr", label: "AWS ECR" },
+    { value: "custom", label: "Custom Registry" },
   ];
 
   return (
     <>
-      <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "1rem", width: "100%", boxSizing: "border-box" }}>
         <div>
           <label
             style={{
@@ -318,16 +323,18 @@ export function RegistryPanel({ image = "myapp", tag = "latest" }: RegistryPanel
           <button
             onClick={() => setCredentialsModalOpen(true)}
             style={{
-              padding: "0.4rem 0.8rem",
-              backgroundColor: "rgba(255, 255, 255, 0.1)",
+              padding: "0.5rem 1rem",
+              backgroundColor: "rgba(255, 255, 255, 0.12)",
               color: "#e3ecff",
-              border: "1px solid rgba(255, 255, 255, 0.2)",
+              border: "1px solid rgba(255, 255, 255, 0.25)",
               borderRadius: "6px",
               cursor: "pointer",
               fontSize: "0.85rem",
+              fontWeight: 500,
+              transition: "all 0.2s ease",
             }}
           >
-            {hasCreds ? "Update" : "Configure"}
+            {hasCreds ? "⚙️ Update" : "🔐 Configure"}
           </button>
         </div>
 

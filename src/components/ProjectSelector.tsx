@@ -50,17 +50,17 @@ export function ProjectSelector({ onProjectCreated }: ProjectSelectorProps) {
     return (
       <button
         onClick={() => setIsOpen(true)}
+        className="primary"
         style={{
           padding: "0.6rem 1.2rem",
-          backgroundColor: "var(--primary)",
-          color: "#ffffff",
-          border: "none",
-          borderRadius: "8px",
-          cursor: "pointer",
+          fontSize: "0.9rem",
           fontWeight: 600,
+          display: "flex",
+          alignItems: "center",
+          gap: "0.4rem",
         }}
       >
-        ＋ Add Project
+        <span>＋</span> Add Project
       </button>
     );
   }
@@ -114,15 +114,17 @@ export function ProjectSelector({ onProjectCreated }: ProjectSelectorProps) {
             <button
               onClick={handleBrowsePath}
               style={{
-                padding: "0.6rem 1rem",
-                backgroundColor: "rgba(255, 255, 255, 0.1)",
+                padding: "0.6rem 1.2rem",
+                backgroundColor: "rgba(255, 255, 255, 0.12)",
                 color: "#e3ecff",
-                border: "1px solid rgba(255, 255, 255, 0.2)",
+                border: "1px solid rgba(255, 255, 255, 0.25)",
                 borderRadius: "6px",
                 cursor: "pointer",
+                fontWeight: 500,
+                transition: "all 0.2s ease",
               }}
             >
-              Browse
+              📁 Browse
             </button>
           </div>
         </div>
@@ -204,11 +206,13 @@ export function ProjectSelector({ onProjectCreated }: ProjectSelectorProps) {
             onClick={() => setIsOpen(false)}
             style={{
               padding: "0.6rem 1.2rem",
-              backgroundColor: "rgba(255, 255, 255, 0.1)",
+              backgroundColor: "rgba(255, 255, 255, 0.12)",
               color: "#e3ecff",
-              border: "1px solid rgba(255, 255, 255, 0.2)",
+              border: "1px solid rgba(255, 255, 255, 0.25)",
               borderRadius: "6px",
               cursor: "pointer",
+              fontWeight: 500,
+              transition: "all 0.2s ease",
             }}
           >
             Cancel
@@ -216,17 +220,16 @@ export function ProjectSelector({ onProjectCreated }: ProjectSelectorProps) {
           <button
             onClick={handleCreate}
             disabled={loading || !projectPath || !projectName}
+            className="primary"
             style={{
               padding: "0.6rem 1.2rem",
-              backgroundColor: loading || !projectPath || !projectName ? "rgba(58, 123, 255, 0.3)" : "var(--primary)",
-              color: "#ffffff",
-              border: "none",
-              borderRadius: "6px",
-              cursor: loading || !projectPath || !projectName ? "not-allowed" : "pointer",
+              fontSize: "0.9rem",
               fontWeight: 600,
+              opacity: loading || !projectPath || !projectName ? 0.5 : 1,
+              cursor: loading || !projectPath || !projectName ? "not-allowed" : "pointer",
             }}
           >
-            {loading ? "Creating..." : "Create Project"}
+            {loading ? "Creating..." : "✨ Create Project"}
           </button>
         </div>
       </div>

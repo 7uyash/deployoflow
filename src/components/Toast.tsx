@@ -14,8 +14,8 @@ export function Toast({ toast, onClose }: ToastProps) {
       alignItems: "center",
       justifyContent: "space-between",
       gap: "1rem",
-      minWidth: "300px",
-      maxWidth: "400px",
+      minWidth: "320px",
+      maxWidth: "500px",
       boxShadow: "0 4px 12px rgba(0, 0, 0, 0.3)",
       animation: "slideIn 0.3s ease-out",
     };
@@ -65,11 +65,22 @@ export function Toast({ toast, onClose }: ToastProps) {
     }
   };
 
+  const hasMultipleLines = toast.message.includes("\n");
+  
   return (
     <div style={getToastStyles()}>
-      <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flex: 1 }}>
-        <span style={{ fontSize: "1.2rem", fontWeight: "bold" }}>{getIcon()}</span>
-        <span style={{ fontSize: "0.9rem", lineHeight: "1.4" }}>{toast.message}</span>
+      <div style={{ display: "flex", alignItems: hasMultipleLines ? "flex-start" : "center", gap: "0.75rem", flex: 1 }}>
+        <span style={{ fontSize: "1.2rem", fontWeight: "bold", marginTop: hasMultipleLines ? "0.25rem" : "0" }}>{getIcon()}</span>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+          <span style={{ 
+            fontSize: "0.9rem", 
+            lineHeight: "1.5",
+            whiteSpace: "pre-line",
+            wordBreak: "break-word"
+          }}>
+            {toast.message}
+          </span>
+        </div>
       </div>
       <button
         onClick={onClose}
@@ -82,6 +93,8 @@ export function Toast({ toast, onClose }: ToastProps) {
           padding: "0.25rem",
           opacity: 0.7,
           transition: "opacity 0.2s",
+          alignSelf: "flex-start",
+          marginTop: hasMultipleLines ? "0.25rem" : "0",
         }}
         onMouseEnter={(e) => (e.currentTarget.style.opacity = "1")}
         onMouseLeave={(e) => (e.currentTarget.style.opacity = "0.7")}

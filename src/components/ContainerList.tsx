@@ -78,21 +78,20 @@ export function ContainerList({ containers, onRefresh }: ContainerListProps) {
       <div style={{ marginBottom: "1rem", display: "flex", justifyContent: "flex-end" }}>
         <button
           onClick={() => setRunModalOpen(true)}
+          className="primary"
           style={{
-            padding: "0.6rem 1.2rem",
-            backgroundColor: "var(--primary)",
-            color: "#ffffff",
-            border: "none",
-            borderRadius: "8px",
-            cursor: "pointer",
+            padding: "0.7rem 1.4rem",
+            fontSize: "0.95rem",
             fontWeight: 600,
-            fontSize: "0.9rem",
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
           }}
         >
-          + Run Container
+          <span>+</span> Run Container
         </button>
       </div>
-    <div className="container-list" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+    <div className="container-list" style={{ display: "flex", flexDirection: "column", gap: "0.5rem", width: "100%", boxSizing: "border-box" }}>
       {containers.map((container) => {
         const isRunning = container.status.toLowerCase().includes("up");
         return (
@@ -130,46 +129,52 @@ export function ContainerList({ containers, onRefresh }: ContainerListProps) {
               <button
                 onClick={() => setSelectedContainer(container)}
                 style={{
-                  padding: "0.4rem 0.8rem",
-                  backgroundColor: "rgba(58, 123, 255, 0.2)",
+                  padding: "0.5rem 1rem",
+                  backgroundColor: "rgba(58, 123, 255, 0.25)",
                   color: "var(--primary)",
-                  border: "1px solid rgba(58, 123, 255, 0.3)",
+                  border: "1px solid rgba(58, 123, 255, 0.4)",
                   borderRadius: "6px",
                   cursor: "pointer",
                   fontSize: "0.85rem",
+                  fontWeight: 500,
+                  transition: "all 0.2s ease",
                 }}
               >
-                Logs
+                📋 Logs
               </button>
               {isRunning && (
                 <button
                   onClick={() => handleStop(container.id)}
                   style={{
-                    padding: "0.4rem 0.8rem",
-                    backgroundColor: "rgba(255, 107, 107, 0.2)",
+                    padding: "0.5rem 1rem",
+                    backgroundColor: "rgba(255, 107, 107, 0.25)",
                     color: "#ff6b6b",
-                    border: "1px solid rgba(255, 107, 107, 0.3)",
+                    border: "1px solid rgba(255, 107, 107, 0.4)",
                     borderRadius: "6px",
                     cursor: "pointer",
                     fontSize: "0.85rem",
+                    fontWeight: 500,
+                    transition: "all 0.2s ease",
                   }}
                 >
-                  Stop
+                  ⏹ Stop
                 </button>
               )}
               <button
                 onClick={() => handleRemove(container.id)}
                 style={{
-                  padding: "0.4rem 0.8rem",
-                  backgroundColor: "rgba(255, 255, 255, 0.1)",
+                  padding: "0.5rem 1rem",
+                  backgroundColor: "rgba(255, 255, 255, 0.12)",
                   color: "#e3ecff",
-                  border: "1px solid rgba(255, 255, 255, 0.2)",
+                  border: "1px solid rgba(255, 255, 255, 0.25)",
                   borderRadius: "6px",
                   cursor: "pointer",
                   fontSize: "0.85rem",
+                  fontWeight: 500,
+                  transition: "all 0.2s ease",
                 }}
               >
-                Remove
+                🗑 Remove
               </button>
             </div>
           </div>

@@ -22,7 +22,10 @@
   "bundle": {
     "active": true,
     "targets": ["msi", "dmg"],
-    "icon": [],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
     "resources": []
   }
 }

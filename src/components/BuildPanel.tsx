@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useBuild } from "../hooks/useBuild";
 import { useToast } from "../hooks/useToast";
 import { useActivity } from "../hooks/useActivity";
+import { parseBuildError } from "../utils/errorParser";
 
 interface BuildPanelProps {
   defaultTag?: string;
@@ -57,8 +58,10 @@ export function BuildPanel({
       success(`Successfully built image ${tag}`);
       addEvent("build", "success", "Build Complete", `Successfully built ${tag}`, { tag });
     } else if (result.error) {
-      showError(result.error);
-      addEvent("build", "error", "Build Failed", result.error, { tag, error: result.error });
+      const parsedError = parseBuildError(result.error);
+      const errorMessage = `${parsedError.title}: ${parsedError.message}\n\nSuggestions:\n${parsedError.suggestions.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
+      showError(errorMessage);
+      addEvent("build", "error", "Build Failed", parsedError.message, { tag, error: result.error });
     }
   };
 
@@ -76,7 +79,7 @@ export function BuildPanel({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "1rem", width: "100%", boxSizing: "border-box" }}>
       <div>
         <label
           style={{
@@ -164,7 +167,7 @@ export function BuildPanel({
         />
       </div>
 
-      <div>
+      <div style={{ width: "100%", boxSizing: "border-box" }}>
         <label
           style={{
             display: "block",
@@ -175,9 +178,24 @@ export function BuildPanel({
         >
           Build Arguments (optional)
         </label>
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+        <div style={{ 
+          display: "flex", 
+          flexDirection: "column", 
+          gap: "0.5rem",
+          width: "100%",
+          boxSizing: "border-box"
+        }}>
           {buildArgs.map((arg, index) => (
-            <div key={index} style={{ display: "flex", gap: "0.5rem" }}>
+            <div 
+              key={index} 
+              style={{ 
+                display: "flex", 
+                gap: "0.5rem",
+                width: "100%",
+                boxSizing: "border-box",
+                minWidth: 0
+              }}
+            >
               <input
                 type="text"
                 value={arg[0]}
@@ -190,12 +208,14 @@ export function BuildPanel({
                 disabled={loading}
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   padding: "0.6rem",
                   backgroundColor: "rgba(255, 255, 255, 0.05)",
                   border: "1px solid rgba(255, 255, 255, 0.1)",
                   borderRadius: "6px",
                   color: "#e3ecff",
                   fontSize: "0.9rem",
+                  boxSizing: "border-box",
                 }}
               />
               <input
@@ -210,12 +230,14 @@ export function BuildPanel({
                 disabled={loading}
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   padding: "0.6rem",
                   backgroundColor: "rgba(255, 255, 255, 0.05)",
                   border: "1px solid rgba(255, 255, 255, 0.1)",
                   borderRadius: "6px",
                   color: "#e3ecff",
                   fontSize: "0.9rem",
+                  boxSizing: "border-box",
                 }}
               />
               {buildArgs.length > 1 && (
@@ -223,12 +245,24 @@ export function BuildPanel({
                   onClick={() => setBuildArgs(buildArgs.filter((_, i) => i !== index))}
                   disabled={loading}
                   style={{
-                    padding: "0.6rem",
+                    padding: "0.6rem 0.75rem",
                     backgroundColor: "rgba(255, 107, 107, 0.2)",
                     color: "#ff6b6b",
                     border: "1px solid rgba(255, 107, 107, 0.3)",
                     borderRadius: "6px",
                     cursor: loading ? "not-allowed" : "pointer",
+                    flexShrink: 0,
+                    transition: "all 0.2s ease",
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!loading) {
+                      e.currentTarget.style.backgroundColor = "rgba(255, 107, 107, 0.3)";
+                    }
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!loading) {
+                      e.currentTarget.style.backgroundColor = "rgba(255, 107, 107, 0.2)";
+                    }
                   }}
                 >
                   ×
@@ -240,14 +274,27 @@ export function BuildPanel({
             onClick={() => setBuildArgs([...buildArgs, ["", ""]])}
             disabled={loading}
             style={{
-              padding: "0.4rem 0.8rem",
-              backgroundColor: "rgba(58, 123, 255, 0.2)",
+              padding: "0.5rem 1rem",
+              backgroundColor: "rgba(58, 123, 255, 0.25)",
               color: "var(--primary)",
-              border: "1px solid rgba(58, 123, 255, 0.3)",
+              border: "1px solid rgba(58, 123, 255, 0.4)",
               borderRadius: "6px",
               cursor: loading ? "not-allowed" : "pointer",
               fontSize: "0.85rem",
+              fontWeight: 500,
               alignSelf: "flex-start",
+              transition: "all 0.2s ease",
+              width: "auto",
+            }}
+            onMouseEnter={(e) => {
+              if (!loading) {
+                e.currentTarget.style.backgroundColor = "rgba(58, 123, 255, 0.35)";
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (!loading) {
+                e.currentTarget.style.backgroundColor = "rgba(58, 123, 255, 0.25)";
+              }
             }}
           >
             + Add Build Arg
@@ -276,16 +323,18 @@ export function BuildPanel({
             onClick={clearLogs}
             disabled={loading}
             style={{
-              padding: "0.6rem 1rem",
-              backgroundColor: "rgba(255, 255, 255, 0.1)",
+              padding: "0.6rem 1.2rem",
+              backgroundColor: "rgba(255, 255, 255, 0.12)",
               color: "#e3ecff",
-              border: "1px solid rgba(255, 255, 255, 0.2)",
+              border: "1px solid rgba(255, 255, 255, 0.25)",
               borderRadius: "6px",
               cursor: loading ? "not-allowed" : "pointer",
               fontSize: "0.9rem",
+              fontWeight: 500,
+              transition: "all 0.2s ease",
             }}
           >
-            Clear
+            🗑 Clear
           </button>
         )}
       </div>

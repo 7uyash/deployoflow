@@ -4,6 +4,25 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tauri::{AppHandle, Emitter};
 use crate::secrets::get_credential;
 
+/// Helper to create a command with Windows console window suppression
+#[cfg(windows)]
+fn create_hidden_command(program: &str) -> AsyncCommand {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command as StdCommand;
+    
+    let mut std_cmd = StdCommand::new(program);
+    // CREATE_NO_WINDOW = 0x08000000 - prevents console window from appearing
+    std_cmd.creation_flags(0x08000000);
+    
+    // Convert std::process::Command to tokio::process::Command
+    AsyncCommand::from(std_cmd)
+}
+
+#[cfg(not(windows))]
+fn create_hidden_command(program: &str) -> AsyncCommand {
+    AsyncCommand::new(program)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum RegistryType {
     DockerHub,
@@ -22,7 +41,7 @@ pub struct PushProgress {
 
 /// Authenticate with Docker Hub
 pub async fn login_dockerhub(username: &str, password: &str) -> Result<(), String> {
-    let mut output = AsyncCommand::new("docker")
+    let mut output = create_hidden_command("docker")
         .arg("login")
         .arg("--username")
         .arg(username)
@@ -61,7 +80,7 @@ pub async fn login_dockerhub(username: &str, password: &str) -> Result<(), Strin
 /// Authenticate with GitHub Container Registry
 pub async fn login_ghcr(username: &str, token: &str) -> Result<(), String> {
     // GHCR uses GitHub username and personal access token
-    let mut output = AsyncCommand::new("docker")
+    let mut output = create_hidden_command("docker")
         .arg("login")
         .arg("ghcr.io")
         .arg("--username")
@@ -98,7 +117,7 @@ pub async fn login_ghcr(username: &str, token: &str) -> Result<(), String> {
 
 /// Authenticate with a custom registry
 pub async fn login_custom_registry(registry_url: &str, username: &str, password: &str) -> Result<(), String> {
-    let mut output = AsyncCommand::new("docker")
+    let mut output = create_hidden_command("docker")
         .arg("login")
         .arg("--username")
         .arg(username)
@@ -140,7 +159,7 @@ pub async fn login_custom_registry(registry_url: &str, username: &str, password:
 pub async fn login_awsecr(region: &str, registry_url: &str) -> Result<(), String> {
     // Get ECR login password using AWS CLI
     // Requires AWS CLI to be installed and credentials configured
-    let ecr_output = AsyncCommand::new("aws")
+    let ecr_output = create_hidden_command("aws")
         .arg("ecr")
         .arg("get-login-password")
         .arg("--region")
@@ -160,7 +179,7 @@ pub async fn login_awsecr(region: &str, registry_url: &str) -> Result<(), String
         .to_string();
 
     // Login to ECR
-    let mut login_output = AsyncCommand::new("docker")
+    let mut login_output = create_hidden_command("docker")
         .arg("login")
         .arg("--username")
         .arg("AWS")
@@ -197,7 +216,7 @@ pub async fn login_awsecr(region: &str, registry_url: &str) -> Result<(), String
 
 /// Tag image for registry
 pub async fn tag_image(source: &str, target: &str) -> Result<(), String> {
-    let output = AsyncCommand::new("docker")
+    let output = create_hidden_command("docker")
         .arg("tag")
         .arg(source)
         .arg(target)
@@ -333,7 +352,7 @@ async fn push_image_with_progress(
         }));
     }
 
-    let mut child = AsyncCommand::new("docker")
+    let mut child = create_hidden_command("docker")
         .arg("push")
         .arg(image_tag)
         .stdout(std::process::Stdio::piped())

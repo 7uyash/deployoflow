@@ -1,0 +1,2 @@
+cargo:rustc-link-search=native=D:\Projects_working\deployoflow\src-tauri\../target-cargo\release\build\webview2-com-sys-5ca57054decb5135\out\x64
+cargo:rustc-link-lib=advapi32
