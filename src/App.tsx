@@ -18,6 +18,9 @@ import { useState, useEffect } from "react";
 import { useBuild } from "./hooks/useBuild";
 import { useRegistryPush } from "./hooks/useRegistry";
 import { useDeployment, DeploymentConfig, DeploymentPlatform } from "./hooks/useDeployment";
+import { NodeCanvas } from "./components/NodeCanvas";
+import { useGraph } from "./hooks/useGraph";
+import { Node as GraphNode } from "./types/graph";
 
 type PipelineNodeType = "build" | "push" | "deploy" | "logs" | "environment" | "secrets";
 
@@ -59,43 +62,9 @@ function AppContent() {
   const registry = useRegistryPush();
   const deploymentApi = useDeployment();
 
-  // Visual pipeline builder state
-  const [pipelineNodes, setPipelineNodes] = useState<PipelineNode[]>([
-    {
-      id: "build",
-      type: "build",
-      title: "Build Image",
-      icon: "🧱",
-      collapsed: false,
-      status: "idle",
-    },
-    {
-      id: "push",
-      type: "push",
-      title: "Push to Registry",
-      icon: "📦",
-      collapsed: false,
-      status: "idle",
-    },
-    {
-      id: "deploy",
-      type: "deploy",
-      title: "Deploy",
-      icon: "🚀",
-      collapsed: false,
-      status: "idle",
-    },
-    {
-      id: "logs",
-      type: "logs",
-      title: "Logs",
-      icon: "📜",
-      collapsed: true,
-      status: "idle",
-    },
-  ]);
-
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>("build");
+  // Node-based graph system
+  const graph = useGraph();
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [isLogPanelOpen, setIsLogPanelOpen] = useState(true);
   const [pipelineLogs, setPipelineLogs] = useState<string[]>([]);
   const [isRunningPipeline, setIsRunningPipeline] = useState(false);
@@ -113,7 +82,7 @@ function AppContent() {
     }
   }, [projects, selectedProject]);
 
-  const selectedNode = pipelineNodes.find((n) => n.id === selectedNodeId) || null;
+  const selectedNode = graph.nodes.find((n) => n.id === selectedNodeId) || null;
 
   const appendLog = (line: string) => {
     setPipelineLogs((prev) => [...prev, `[${new Date().toLocaleTimeString()}] ${line}`]);
@@ -142,7 +111,7 @@ function AppContent() {
   };
 
   const handleRunPipeline = async () => {
-    if (isRunningPipeline || pipelineNodes.length === 0) return;
+    if (isRunningPipeline || graph.nodes.length === 0) return;
     if (!snapshotProject) {
       appendLog("Cannot run pipeline: no project selected.");
       showError("Select a project before running the pipeline.");
@@ -154,25 +123,23 @@ function AppContent() {
     setPipelineLogs([]);
 
     // Reset statuses
-    setPipelineNodes((nodes) =>
-      nodes.map((n) => ({
-        ...n,
-        status: n.type === "logs" ? n.status : "pending",
-      }))
-    );
+    graph.nodes.forEach((node) => {
+      if (node.type !== "logs") {
+        graph.updateNode(node.id, { status: "pending" });
+      }
+    });
 
     const { image, tag } = getImageAndTagFromProject(snapshotProject);
     const envFromNode = parseEnvText(environmentText);
 
     appendLog(`Starting pipeline for project "${snapshotProject.name}" using image "${image}:${tag}"...`);
 
-    const orderedNodes = pipelineNodes.filter((n) => n.type !== "logs");
+    // Get execution order using topological sort
+    const orderedNodes = graph.getExecutionOrder().filter((n) => n.type !== "logs");
 
     for (const node of orderedNodes) {
       setSelectedNodeId(node.id);
-      setPipelineNodes((nodes) =>
-        nodes.map((n) => (n.id === node.id ? { ...n, status: "running" } : n))
-      );
+      graph.updateNode(node.id, { status: "running" });
       appendLog(`▶ Running step: ${node.title}`);
 
       try {
@@ -285,16 +252,12 @@ function AppContent() {
           );
         }
 
-        setPipelineNodes((nodes) =>
-          nodes.map((n) => (n.id === node.id ? { ...n, status: "success" } : n))
-        );
+      graph.updateNode(node.id, { status: "success" });
         appendLog(`✓ Completed step: ${node.title}`);
       } catch (err) {
         const message =
           err instanceof Error ? err.message : `Step "${node.title}" failed with an unknown error.`;
-        setPipelineNodes((nodes) =>
-          nodes.map((n) => (n.id === node.id ? { ...n, status: "error" } : n))
-        );
+        graph.updateNode(node.id, { status: "error" });
         appendLog(`✗ Step failed: ${node.title} → ${message}`);
         showError(message);
         break;
@@ -305,67 +268,12 @@ function AppContent() {
     setIsRunningPipeline(false);
   };
 
-  const handleAddNodeFromPalette = (type: PipelineNodeType) => {
-    const base: Omit<PipelineNode, "id"> = {
-      type,
-      title:
-        type === "build"
-          ? "Build Image"
-          : type === "push"
-          ? "Push to Registry"
-          : type === "deploy"
-          ? "Deploy"
-          : type === "logs"
-          ? "Logs"
-          : type === "environment"
-          ? "Environment"
-          : "Secrets",
-      icon:
-        type === "build"
-          ? "🧱"
-          : type === "push"
-          ? "📦"
-          : type === "deploy"
-          ? "🚀"
-          : type === "logs"
-          ? "📜"
-          : type === "environment"
-          ? "🌱"
-          : "🔐",
-      collapsed: type === "logs",
-      status: "idle",
-    };
-
-    setPipelineNodes((nodes) => [
-      ...nodes,
-      {
-        ...base,
-        id: `${type}-${Date.now()}`,
-      },
-    ]);
+  const handleAddNodeFromPalette = (type: GraphNode["type"]) => {
+    // Add node at center of viewport (approximate)
+    const newNode = graph.addNode(type, 400, 300);
+    setSelectedNodeId(newNode.id);
   };
 
-  const handleToggleCollapsed = (id: string) => {
-    setPipelineNodes((nodes) =>
-      nodes.map((n) => (n.id === id ? { ...n, collapsed: !n.collapsed } : n))
-    );
-  };
-
-  const handleReorderNodes = (sourceId: string, targetId: string) => {
-    if (sourceId === targetId) return;
-    setPipelineNodes((nodes) => {
-      const sourceIndex = nodes.findIndex((n) => n.id === sourceId);
-      const targetIndex = nodes.findIndex((n) => n.id === targetId);
-      if (sourceIndex === -1 || targetIndex === -1) return nodes;
-      const updated = [...nodes];
-      const [moved] = updated.splice(sourceIndex, 1);
-      updated.splice(targetIndex, 0, moved);
-      return updated;
-    });
-  };
-
-  const nodeDragState = useState<string | null>(null);
-  const [draggingNodeId, setDraggingNodeId] = nodeDragState;
 
   const handleDeleteProject = async (projectId: string, projectName: string) => {
     if (!confirm(`Are you sure you want to delete project "${projectName}"? This action cannot be undone.`)) {
@@ -546,7 +454,7 @@ function AppContent() {
                 { type: "logs", label: "Logs", icon: "📜" },
                 { type: "environment", label: "Environment", icon: "🌱" },
                 { type: "secrets", label: "Secrets", icon: "🔐" },
-              ] as { type: PipelineNodeType; label: string; icon: string }[]
+              ] as { type: GraphNode["type"]; label: string; icon: string }[]
             ).map((block) => (
               <button
                 key={block.type}
@@ -668,10 +576,16 @@ function AppContent() {
           </div>
         </header>
 
-        <div className="pipeline-layout">
-          {/* Center canvas */}
+        <div className="pipeline-layout" style={{ display: "flex", height: "calc(100vh - 200px)" }}>
+          {/* Center infinite canvas */}
           <section
             className="pipeline-canvas"
+            style={{
+              flex: 1,
+              position: "relative",
+              overflow: "hidden",
+              borderRight: "1px solid var(--border)",
+            }}
             onDragOver={(e) => {
               if (e.dataTransfer.types.includes("application/deployoflow-block")) {
                 e.preventDefault();
@@ -679,127 +593,24 @@ function AppContent() {
               }
             }}
             onDrop={(e) => {
-              const type = e.dataTransfer.getData("application/deployoflow-block") as PipelineNodeType;
+              const type = e.dataTransfer.getData("application/deployoflow-block") as GraphNode["type"];
               if (type) {
-                handleAddNodeFromPalette(type);
+                const rect = e.currentTarget.getBoundingClientRect();
+                const x = (e.clientX - rect.left - 100) / 1; // Approximate, will be improved
+                const y = (e.clientY - rect.top - 50) / 1;
+                const newNode = graph.addNode(type, x, y);
+                setSelectedNodeId(newNode.id);
               }
             }}
           >
-            <div className="pipeline-canvas-header">
-              <div>
-                <h2>Deployment Pipeline</h2>
-                <p>Design how your build, push, deploy, and observability steps run end-to-end.</p>
-              </div>
-            </div>
-            <div className="pipeline-flow">
-              {pipelineNodes.map((node) => (
-                <div
-                  key={node.id}
-                  className={`pipeline-node-wrapper ${
-                    selectedNodeId === node.id ? "pipeline-node-wrapper--active" : ""
-                  }`}
-                  onClick={() => setSelectedNodeId(node.id)}
-                  draggable={node.type !== "logs"}
-                  onDragStart={(e) => {
-                    if (node.type === "logs") return;
-                    setDraggingNodeId(node.id);
-                    e.dataTransfer.effectAllowed = "move";
-                  }}
-                  onDragOver={(e) => {
-                    if (!draggingNodeId || draggingNodeId === node.id) return;
-                    e.preventDefault();
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    if (draggingNodeId) {
-                      handleReorderNodes(draggingNodeId, node.id);
-                    }
-                    setDraggingNodeId(null);
-                  }}
-                  onDragEnd={() => setDraggingNodeId(null)}
-                >
-                  <div className={`pipeline-node pipeline-node--${node.type}`}>
-                    <div className="pipeline-node-header">
-                      <div className="pipeline-node-title">
-                        <span className="pipeline-node-icon">{node.icon}</span>
-                        <div className="pipeline-node-text">
-                          <span>{node.title}</span>
-                          <span className="pipeline-node-subtitle">
-                            {node.type === "build" && "Build Docker image from project"}
-                            {node.type === "push" && "Push image to your container registry"}
-                            {node.type === "deploy" && "Deploy to your chosen platform"}
-                            {node.type === "logs" && "Stream pipeline and runtime logs"}
-                            {node.type === "environment" && "Configure environment variables"}
-                            {node.type === "secrets" && "Manage credentials & secrets"}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="pipeline-node-controls">
-                        <span className={`pipeline-node-status pipeline-node-status--${node.status}`}>
-                          {node.status === "idle" && "Idle"}
-                          {node.status === "pending" && "Pending"}
-                          {node.status === "running" && "Running"}
-                          {node.status === "success" && "Done"}
-                          {node.status === "error" && "Error"}
-                        </span>
-                        <button
-                          type="button"
-                          className="pipeline-node-toggle"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleToggleCollapsed(node.id);
-                          }}
-                          title={node.collapsed ? "Expand block" : "Collapse block"}
-                        >
-                          {node.collapsed ? "▾" : "▴"}
-                        </button>
-                      </div>
-                    </div>
-                    {!node.collapsed && (
-                      <div className="pipeline-node-body">
-                        {node.type === "build" && (
-                          <p className="pipeline-node-hint">
-                            Configure how your Docker image is built. Detailed options are available in the settings
-                            panel on the right.
-                          </p>
-                        )}
-                        {node.type === "push" && (
-                          <p className="pipeline-node-hint">
-                            Define which registry and image tags to push to. Fine-tune credentials in the settings
-                            panel.
-                          </p>
-                        )}
-                        {node.type === "deploy" && (
-                          <p className="pipeline-node-hint">
-                            Choose the target platform and deployment strategy. Advanced controls live in the settings
-                            panel.
-                          </p>
-                        )}
-                        {node.type === "logs" && (
-                          <p className="pipeline-node-hint">
-                            Attach live logs from the active step or running containers to this pipeline.
-                          </p>
-                        )}
-                        {node.type === "environment" && (
-                          <p className="pipeline-node-hint">
-                            Map environment variables that are injected into build and runtime steps.
-                          </p>
-                        )}
-                        {node.type === "secrets" && (
-                          <p className="pipeline-node-hint">
-                            Reference stored secrets or credential sets used by downstream steps.
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <div className="pipeline-connector">
-                    <div className="pipeline-connector-line" />
-                    <div className="pipeline-connector-dot" />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <NodeCanvas
+              nodes={graph.nodes}
+              connections={graph.connections}
+              onNodesChange={graph.setNodes}
+              onConnectionsChange={graph.setConnections}
+              onNodeSelect={setSelectedNodeId}
+              selectedNodeId={selectedNodeId}
+            />
           </section>
 
           {/* Right settings panel */}
